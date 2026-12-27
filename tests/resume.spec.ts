@@ -74,3 +74,9 @@ test('PDF links to the site itself are absolute, not file paths', async ({ reque
   expect(pdf).toContain('https://noah-silvera.github.io/server-map/');
   expect(pdf).not.toContain('file:///');
 });
+
+test('the cycle touring link opens the public blog, not the Blogger dashboard', async ({ page }) => {
+  await page.goto('/resume/');
+  await expect(page.getByRole('link', { name: 'including across Canada' })).toHaveAttribute('href', 'https://canada-bike-trip-noah-silvera.blogspot.com/');
+  await expect(page.locator('a[href*="www.blogger.com"]')).toHaveCount(0);
+});
