@@ -69,6 +69,17 @@ test('mobile: the download button stays in the top right corner', async ({ page 
   }
 });
 
+test('mobile: the download button sits clear of the GitHub icon', async ({ page }) => {
+  for (const width of [320, 390, 430, 700]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/resume/');
+    const button = (await page.getByTestId('resume-pdf').boundingBox())!;
+    const icon = (await page.locator('.contact a.gh').boundingBox())!;
+    // Measured on the link, not the glyph, so the tap targets stay apart too.
+    expect(icon.y - (button.y + button.height), `gap at ${width}`).toBeGreaterThanOrEqual(8);
+  }
+});
+
 test('external links carry rel noopener', async ({ page }) => {
   await page.goto('/resume/');
   await expect(page.locator('h1')).toHaveCount(1);
