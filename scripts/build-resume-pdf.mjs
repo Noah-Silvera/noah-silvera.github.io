@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const SITE_ORIGIN = 'https://noah-silvera.github.io';
+const SITE_ORIGIN = 'https://noahsilvera.com';
 const dir = resolve(process.argv[2] ?? 'dist');
 const html = join(dir, 'resume', 'index.html');
 if (!existsSync(html)) {
