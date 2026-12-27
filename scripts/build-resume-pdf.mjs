@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const SITE_ORIGIN = 'https://noah-silvera.github.io';
 const dir = resolve(process.argv[2] ?? 'dist');
 const html = join(dir, 'resume', 'index.html');
 if (!existsSync(html)) {
@@ -19,6 +20,10 @@ const browser = await chromium.launch({ executablePath });
 try {
   const page = await browser.newPage();
   await page.goto(pathToFileURL(html).href);
+  // Printed from file://, so links such as /server-map/ need the public origin to work in the PDF.
+  await page.evaluate((origin) => {
+    for (const a of document.querySelectorAll('a[href^="/"]')) a.href = origin + a.getAttribute('href');
+  }, SITE_ORIGIN);
   await page.emulateMedia({ media: 'print' });
   await page.pdf({ path: out, preferCSSPageSize: true, printBackground: false });
 } finally {
