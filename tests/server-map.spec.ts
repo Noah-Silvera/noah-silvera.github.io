@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// /server-map/ is the self-hosted server diagram, and the resume's "a hosted server" links to it.
+// /server-map/ is the self-hosted server diagram, and the resume's "simplified map of the server" links to it.
 
 test('server map page draws the diagram', async ({ page }) => {
   await page.goto('/server-map/');
@@ -17,10 +17,12 @@ test('tapping a box highlights its connections', async ({ page }) => {
   await expect(page.locator('#map .n.sel')).toHaveAttribute('data-id', 'workflow');
 });
 
-test('resume links "a hosted server" to the server map', async ({ page }) => {
+test('the resume links to the server map once, and "a hosted server" is plain text', async ({ page }) => {
   await page.goto('/resume/');
-  const link = page.locator('a', { hasText: 'a hosted server' });
-  await expect(link).toHaveAttribute('href', '/server-map/');
+  const link = page.locator('a[href="/server-map/"]');
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveText('simplified map of the server');
+  await expect(page.locator('li', { hasText: 'open source systems on a hosted server to replace' })).toHaveCount(1);
 });
 
 test('the open source systems bullet ends with a link to the simplified map', async ({ page }) => {
