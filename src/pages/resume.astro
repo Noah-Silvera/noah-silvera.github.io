@@ -1,0 +1,223 @@
+---
+import raw from '../lib/resume-body.html?raw';
+
+// External links get rel on render; the fragment stays untouched.
+const all = raw.replace(/<a href="(http[^"]*)"/g, '<a href="$1" rel="noopener noreferrer"');
+
+// The name and contact line move into the page banner; everything else is the paper.
+const h1 = all.match(/<h1>[\s\S]*?<\/h1>/)?.[0] ?? '';
+const contactPlain = all.match(/<p class="contact">[\s\S]*?<\/p>/)?.[0] ?? '';
+// On screen the GitHub link is the GitHub icon; the link text stays for print and screen readers.
+const ghIcon = '<svg class="gh-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
+// Keep each contact item whole when the line wraps: break only at the separators.
+const contactItems = contactPlain.replace(
+  /(<p class="contact">)([\s\S]*?)(<\/p>)/,
+  (_m, open: string, inner: string, close: string) =>
+    open + inner.split(' · ').map((part) => {
+      const text = part.trim();
+      const kind = /^[^\s@<>]+@[^\s@<>]+$/.test(text) ? 'email' : /^[+\d][\d\s().-]{6,}$/.test(text) ? 'phone' : '';
+      return kind
+        ? `<span class="ci"><button type="button" class="copy" data-copy="${text}" data-kind="${kind}" title="Click to copy">${text}</button></span>`
+        : `<span class="ci">${part}</span>`;
+    }).join(' · ') + close,
+);
+const contact = contactItems.replace(
+  /<a href="(https:\/\/github\.com\/[^"]*)"([^>]*)>([^<]*)<\/a>/,
+  `<a class="gh" href="$1"$2 aria-label="GitHub">${ghIcon}<span class="gh-text">$3</span></a>`,
+);
+let rest = all.replace(h1, '').replace(contactPlain, '');
+
+// Give every section heading an id, and build the jump links from the same list.
+const labels: Record<string, string> = {
+  'work-experience': 'Experience',
+  strengths: 'Strengths',
+  'open-source-and-personal-projects': 'Projects',
+  volunteering: 'Volunteering',
+  education: 'Education',
+  interests: 'Interests',
+};
+const sections: { id: string; label: string }[] = [];
+rest = rest.replace(/<h2>([^<]+)<\/h2>/g, (_m, text: string) => {
+  const id = text.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  sections.push({ id, label: labels[id] ?? text.trim() });
+  return `<h2 id="${id}">${text}</h2>`;
+});
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Resume | Noah Silvera</title>
+    <style is:global>
+      :root {
+        --bg: #fff; --fg: #16262b; --muted: #55666b;
+        --desk: #e9edee; --paper: #fff; --line: #d5dcde; --shadow: -10px 0 24px -14px rgba(22,38,43,.30), 10px 0 24px -14px rgba(22,38,43,.30); --shadow-edge: rgba(22,38,43,.35);
+        --hdr: 130px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #12181a; --fg: #e8eef0; --muted: #9fb0b5;
+          --desk: #0b0f10; --paper: #161d1f; --line: #2b383c; --shadow: -10px 0 24px -14px rgba(0,0,0,.8), 10px 0 24px -14px rgba(0,0,0,.8); --shadow-edge: rgba(0,0,0,.8);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+      body { margin: 0; background: var(--desk); color: var(--fg); font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.6; }
+      a { color: inherit; text-decoration: underline; }
+
+      /* Banner: name, contact, download. Sticks to the top while reading. */
+      .top { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+      .bar { max-width: 860px; margin: 0 auto; padding: 14px 16px 8px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+      .top h1 { font-size: 26px; line-height: 1.15; text-transform: uppercase; letter-spacing: .03em; margin: 0 0 4px; }
+      .contact { font-size: 15px; margin: 0; color: var(--muted); }
+      .contact a { color: inherit; }
+      .ci { white-space: nowrap; }
+      .copy { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='white' stroke='white' stroke-width='4' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3'/%3E%3C/g%3E%3Cg fill='none' stroke='%23111' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3'/%3E%3C/g%3E%3C/svg%3E") 12 12, pointer; border-radius: 3px; text-decoration: underline dotted transparent; text-underline-offset: 3px; }
+      .copy:hover { text-decoration-color: currentColor; color: var(--fg); }
+      .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); background: var(--fg); color: var(--bg); font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 10px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 20; }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+      @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+      .gh { display: inline-flex; vertical-align: -4px; text-decoration: none; padding: 2px; margin: -2px 0; border-radius: 6px; }
+      .gh:hover { color: var(--fg); background: var(--desk); }
+      .gh-icon { width: 20px; height: 20px; }
+      .gh-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .actions { margin: 0; flex: none; }
+      .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 8px; background: var(--fg); color: var(--bg); border: 1px solid var(--fg); font: 600 14px/1 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; white-space: nowrap; }
+      .btn:hover { opacity: .85; }
+      .btn svg { width: 16px; height: 16px; flex: none; }
+      a:focus-visible, .copy:focus-visible { outline: 3px solid #2457c5; outline-offset: 2px; border-radius: 4px; }
+      .jump { max-width: 860px; margin: 0 auto; padding: 0 16px 10px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+      .jump::-webkit-scrollbar { display: none; }
+      .jump a { flex: none; padding: 6px 12px; border-radius: 999px; font: 500 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; text-decoration: none; color: var(--muted); border: 1px solid transparent; }
+      .jump a:hover { color: var(--fg); }
+      /* The active section is just darker, heavier text. The hidden bold copy reserves the width so nothing shifts. */
+      .jump a { display: inline-grid; }
+      .jump a::after { content: attr(data-label); font-weight: 650; height: 0; visibility: hidden; overflow: hidden; }
+      .jump a[aria-current="true"] { color: var(--fg); font-weight: 650; }
+
+      /* The page: a sheet of paper on a tinted desk, with depth on wide screens. */
+      main { padding: 0; }
+      .paper { max-width: 760px; margin: 0 auto; padding: 8px 16px 32px; background: var(--paper); }
+      @media (min-width: 900px) {
+        /* A sheet with no top edge: it runs under the banner and ends just below the last line. The runway below it is only scroll room. */
+        .paper { padding: 32px 64px 48px; box-shadow: var(--shadow), 0 14px 24px -16px var(--shadow-edge); max-width: 860px; border-bottom: 1px solid var(--line); border-radius: 0 0 6px 6px; }
+      }
+      /* Empty desk under the sheet so even the last section can scroll up to the banner. */
+      .runway { height: max(120px, calc(100vh - 300px)); }
+      .paper h2 { font-size: 22px; text-transform: uppercase; margin: 40px 0 14px; scroll-margin-top: var(--hdr); }
+      .paper h2:first-child { margin-top: 24px; }
+      h3 { font-size: 18px; margin: 24px 0 0; }
+      p { margin: 4px 0; }
+      .role-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; }
+      .roles { font-weight: 400; font-size: 16px; }
+      .desc { font-style: italic; margin: 14px 0 0; }
+      ul { margin: 8px 0 0; padding-left: 1.3rem; }
+      li { margin: 0 0 12px; }
+
+      /* Phones: the banner shrinks once you scroll, and the paper runs edge to edge. */
+      @media (max-width: 700px) {
+        .bar { padding-top: 12px; flex-wrap: wrap; align-items: center; row-gap: 2px; }
+        .id { display: contents; }
+        .top h1 { font-size: 22px; order: 1; margin: 0; }
+        .actions { order: 2; }
+        .contact { font-size: 14px; order: 3; flex-basis: 100%; }
+        .top.compact .contact { display: none; }
+        .top.compact h1 { font-size: 19px; }
+        .top.compact .bar { padding-bottom: 6px; }
+        .paper { margin-top: 0; }
+      }
+
+      /* Print and PDF keep the plain one-column look. */
+      @media print {
+        @page { size: Letter; margin: 0.42in; }
+        body { background: #fff; color: #16262b; font-size: 9pt; line-height: 1.24; }
+        .top { position: static; background: none; border: 0; box-shadow: none; }
+        .bar { padding: 0; max-width: none; display: block; }
+        .top h1 { font-size: 18pt; margin: 0 0 1pt; }
+        .contact { font-size: 9pt; color: inherit; }
+        .actions, .jump, .gh-icon, .runway, .toast { display: none; }
+        .copy { cursor: auto; text-decoration: none; }
+        .gh { display: inline; vertical-align: baseline; padding: 0; margin: 0; text-decoration: underline; }
+        .gh-text { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+        main { padding: 0; }
+        .paper { max-width: none; margin: 0; padding: 0; min-height: 0; box-shadow: none; border: 0; border-radius: 0; background: none; }
+        .paper h2 { font-size: 10.5pt; margin: 7pt 0 2pt; padding-bottom: 1pt; border-bottom: 0.5pt solid #9aa7ab; }
+        .paper h2:first-child { margin-top: 6pt; }
+        h3 { font-size: 9.5pt; margin: 4pt 0 0; }
+        .roles { font-size: 9pt; }
+        p { margin: 1pt 0; }
+        .desc { margin: 3pt 0 0; }
+        ul { margin: 1pt 0 0; padding-left: 1rem; }
+        li { margin-bottom: 1pt; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top" id="top">
+      <div class="bar">
+        <div class="id">
+          <Fragment set:html={h1} />
+          <Fragment set:html={contact} />
+        </div>
+        <p class="actions"><a class="btn" data-testid="resume-pdf" href="/resume.pdf" download="NoahSilveraResume.pdf"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download PDF</a></p>
+      </div>
+      <nav class="jump" aria-label="Jump to a section">
+        {sections.map((s) => <a href={`#${s.id}`} data-label={s.label}>{s.label}</a>)}
+      </nav>
+    </header>
+    <main>
+      <article class="paper">
+        <Fragment set:html={rest} />
+      </article>
+      <div class="runway" aria-hidden="true"></div>
+    </main>
+    <div class="toast" role="status" aria-live="polite"></div>
+    <script is:inline>
+      (function () {
+        var toast = document.querySelector('.toast'), timer;
+        function say(msg) {
+          toast.textContent = msg; toast.classList.add('show');
+          clearTimeout(timer); timer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+        }
+        function fallbackCopy(text) {
+          var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', '');
+          t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+          var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(t); return ok;
+        }
+        document.querySelectorAll('.copy').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var text = btn.getAttribute('data-copy'), label = btn.getAttribute('data-kind') === 'email' ? 'Email' : 'Phone number';
+            var done = function (ok) { say(ok ? label + ' copied' : 'Could not copy. Select the text instead.'); };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+            else done(fallbackCopy(text));
+          });
+        });
+      })();
+      (function () {
+        var top = document.getElementById('top');
+        var links = Array.prototype.slice.call(document.querySelectorAll('.jump a'));
+        var heads = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+        function measure() { document.documentElement.style.setProperty('--hdr', (top.offsetHeight + 12) + 'px'); }
+        function update() {
+          top.classList.toggle('compact', window.scrollY > 60);
+          measure();
+          var current = -1, line = top.offsetHeight + 40;
+          heads.forEach(function (h, i) { if (h && h.getBoundingClientRect().top <= line) current = i; });
+          if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = heads.length - 1;
+          links.forEach(function (a, i) {
+            if (i === current) { a.setAttribute('aria-current', 'true'); a.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+            else a.removeAttribute('aria-current');
+          });
+        }
+        var ticking = false;
+        window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(function () { ticking = false; update(); }); } }, { passive: true });
+        window.addEventListener('resize', update);
+        measure(); update();
+      })();
+    </script>
+  </body>
+</html>

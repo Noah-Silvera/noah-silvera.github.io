@@ -1,0 +1,23 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { siteMode } from '../lib/registry.mjs';
+// The public build lists live posts only; staging lists all, with the state shown.
+const staging = siteMode() === 'staging';
+const posts = (await getCollection('posts'))
+  .filter((p) => staging || p.data.state === 'live')
+  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+---
+<Base title="Noah Silvera">
+  <h1>Posts</h1>
+  <ul class="posts">
+    {posts.map((p) => (
+      <li>
+        <a data-testid="post-link" href={`/posts/${p.id}/`}>{p.data.title}</a>
+        <time datetime={p.data.date.toISOString().slice(0, 10)}>{p.data.date.toISOString().slice(0, 10)}</time>
+        {staging && <span class="status">{p.data.state}</span>}
+        <p>{p.data.summary}</p>
+      </li>
+    ))}
+  </ul>
+</Base>

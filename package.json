@@ -1,0 +1,19 @@
+{
+  "name": "noah-silvera-github-io",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "type": "module",
+  "version": "0.0.1",
+  "license": "MIT",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/build-resume-pdf.mjs dist",
+    "build:staging": "SITE_MODE=staging astro build --outDir dist-staging && node scripts/build-resume-pdf.mjs dist-staging",
+    "preview": "astro preview",
+    "test": "playwright test --config tests/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1",
+    "astro": "^7.4.7"
+  }
+}

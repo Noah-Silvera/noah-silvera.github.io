@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Self-hosted simplified map</title>
+<meta name="description" content="An interactive diagram of a self-hosted home server: devices, the front door, apps, automation and outside services as grouped boxes, joined by labeled connections.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* layout: title, toolbar, a pan-and-zoom canvas of grouped boxes with labeled lines, then a detail panel */
+:root{color-scheme:light;--bg:#f3f5f7;--fg:#17212b;--mute:#5a6876;--card:#fff;--line:#c9d2dc;--wire:#77879a;--accent:#17212b;--teal:#0f8a80;--red:#d0453b;--blue:#2468d6;--green:#2f8f46;--orange:#c96a12;--purple:#7d4cc9;--pink:#c93a85;--brown:#86693a;
+--head:'Space Grotesk',system-ui,sans-serif;--body:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e141a;--fg:#e6edf3;--mute:#9aa8b6;--card:#17202a;--line:#3a4a5a;--wire:#7d8fa2;--accent:#e6edf3;--teal:#4ccabf;--red:#f58a80;--blue:#7db0ff;--green:#74cf88;--orange:#f3a656;--purple:#bd9bf7;--pink:#f286bb;--brown:#cfb07c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e141a;--fg:#e6edf3;--mute:#9aa8b6;--card:#17202a;--line:#3a4a5a;--wire:#7d8fa2;--accent:#e6edf3;--teal:#4ccabf;--red:#f58a80;--blue:#7db0ff;--green:#74cf88;--orange:#f3a656;--purple:#bd9bf7;--pink:#f286bb;--brown:#cfb07c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body)}
+main{max-width:118rem;margin:0 auto;padding-block:calc(1.5rem + env(safe-area-inset-top,0px)) calc(3rem + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:.9rem}
+h1{font:700 clamp(1.6rem,5vw,2.3rem)/1.15 var(--head);margin:0;text-wrap:balance}
+p{margin:0;color:var(--mute);max-width:65ch}
+.bar{position:absolute;top:.6rem;right:.6rem;z-index:1;display:flex;gap:.4rem;align-items:center}
+.bar button{box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.bar button{font:600 .85rem var(--body);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:2.5rem;min-height:2.5rem;padding:.3rem .8rem;cursor:pointer}
+.bar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.canvas{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;height:min(76vh,960px);min-height:380px}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#map.pan{cursor:grabbing}
+.g rect{fill:var(--c);fill-opacity:.13;stroke:var(--c);stroke-opacity:.45;stroke-width:1.2}
+.g text{font:600 12px var(--head);fill:var(--fg)}
+.n{cursor:pointer}
+.n rect{fill:var(--card);stroke:var(--c);stroke-width:1.3}
+.n text{font:600 13px var(--body);fill:var(--fg);text-anchor:middle}
+.n:focus{outline:none}.n:focus-visible rect,.n.sel rect{stroke:var(--accent);stroke-width:2.5}
+.e path{fill:none;stroke:var(--c);stroke-width:1.8}
+.l rect{fill:var(--card)}
+.l text{font:400 11.5px var(--body);fill:var(--fg);text-anchor:middle}
+.mk{fill:var(--c)}
+.e,.l,.n{transition:opacity .15s}
+#map.focus .e,#map.focus .l{opacity:.12}#map.focus .n{opacity:.35}
+#map.focus .on{opacity:1}#map.focus .e.on path{stroke-width:2.8}
+#map.focus .l.on text{font-weight:600}
+@media (prefers-reduced-motion:reduce){.e,.l,.n{transition:none}}
+</style></head><body>
+<main>
+<h1>Self-hosted simplified map</h1>
+<p>A simplified map of the server I run for myself.</p>
+<div class="canvas"><div class="bar"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit all</button></div><svg id="map" role="group" aria-label="Map of my server: grouped boxes joined by labeled connections"><defs id="defs"></defs><g id="view"><g id="groups"></g><g id="edges"></g><g id="labels"></g><g id="nodes"></g></g></svg></div>
+</main>
+<script>
+// Nodes: name, desc, default x, y, optional width and height
+const N={
+phone:["Phone","Reaches private apps over the VPN and gets my alerts.",30,28],
+laptop:["Laptop","Same as the phone, plus a terminal.",30,92],
+public:["Public visitors","Can reach the public websites and nothing else.",30,204],
+sites:["Public websites","Small sites for friends and projects.",30,350],
+vpn:["VPN","A private network between my devices and the server.",320,60],
+proxy:["Reverse proxy","Sends each address to the right app and renews certificates.",320,220],
+sso:["Single sign-on","One login in front of every private app.",320,480],
+errors:["Error tracking","Collects crashes and errors from my apps.",610,60],
+finance:["Finance apps","Apps I wrote to sort transactions and track claims.",610,220],
+docs:["Document archive","Scanned and emailed paperwork, searchable.",610,480],
+news:["News reader","My feeds, filtered by rules.",610,610],
+email:["Email","Mail in and out.",900,60,94],
+calendar:["Calendar","Shared and personal calendars.",1007,60,94],
+webhooks:["Webhooks","Events pushed in by payment, delivery and other services.",1114,60,94],
+workflow:["Workflow engine","Runs scheduled and event-driven scripts. Most connections go through it.",900,220,308,190],
+sheets:["Spreadsheet database","Tables the apps, scripts and agents share.",610,350],
+backup:["Backup job","Copies the data off the server every night.",320,610],
+offsite:["Offsite storage","Backups that cannot be deleted for a set time.",30,610],
+inventory:["Home inventory","What I own and where it is.",610,740],
+aigw:["AI gateway","One door for model calls from scripts, with budgets and spend tracking.",1090,740],
+providers:["Model providers","The language models behind the AI gateway.",1338,740],
+push:["Push notifications","Alerts that reach my phone.",1338,350],
+chat:["Matrix server","Where scripts and agents message me.",1338,480],
+metrics:["Metrics and alerts","Dashboards, health checks and alert rules.",1338,610],
+code:["Code hosting","Repositories, pull requests and CI.",1628,350],
+agents:["AI coding agents","Claude Code sessions that build features and fix problems.",1628,480],
+tools:["Tool servers (MCP)","Give the agents scoped access to data, logs and service status.",1628,610]};
+const G={
+gDevices:["My devices",["phone","laptop"]],
+gPublic:["Open to the public",["public","sites"]],
+gDoor:["Front door",["vpn","proxy","sso"]],
+gSigned:["Apps",["finance","sheets","docs","inventory","news"]],
+gEvents:["Mail, calendar and events",["email","calendar","webhooks"]],
+gModels:["AI models",["aigw","providers"]],
+gAlerts:["Reaches me",["push","chat"]],
+gAgents:["Coding agents",["code","agents","tools"]],
+gBackup:["Backups",["backup","offsite"]]};
+// Edges: from, to, label, two-way?, default sides, optional x or y of the bend. An end can be a box or a whole group.
+const E=[["gDevices","vpn","connects to private apps"],["vpn","proxy","HTTPS"],["public","proxy","HTTPS on public addresses"],["proxy","sso","checks who is signed in"],["proxy","gSigned","routes by address"],["proxy","sites","routes public addresses"],["sso","gSigned","guards"],["finance","workflow","reads and writes through scripts",1],["workflow","sheets","stores records"],["workflow","docs","files receipts and statements",0,"BR"],["news","workflow","new articles",0,"RB"],["inventory","aigw","describes photos of items",0,"RL"],["workflow","aigw","classifies and extracts"],["email","workflow","reads mail and sends reminders",1],["calendar","workflow","creates and reads events",1],["webhooks","workflow","payment and delivery events"],["workflow","push","phone alerts",0,"RT"],["workflow","chat","messages and questions"],["agents","chat","asks me before risky steps"],["metrics","chat","alerts"],["aigw","providers","model calls"],["agents","tools","MCP"],["tools","gSigned","reads and writes app data",0,"BB",836],["tools","metrics","logs and service status"],["agents","code","pushes branches, gets CI results",1],["gSigned","errors","error reports"],["gSigned","backup","nightly copy"],["backup","offsite","locked offsite copy"]];
+
+const $=i=>document.getElementById(i),map=$('map'),view=$('view');
+const NS='http://www.w3.org/2000/svg';
+const mk=(p,t,a={},txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e};
+const P={};for(const k in N){const n=N[k];P[k]={x:n[2],y:n[3],w:n[4]||160,h:n[5]||52}}
+// One color per category. A line takes the color of the box it starts from; lines at the workflow engine take the other end's.
+const C={gDevices:'teal',gPublic:'red',gDoor:'blue',gSigned:'green',gEvents:'orange',gModels:'purple',gAgents:'purple',gAlerts:'pink',gBackup:'brown',finance:'green',inventory:'green',sheets:'green',errors:'brown',metrics:'brown',workflow:'wire'};
+for(const g in G)for(const k of G[g][1])C[k]=C[g];
+const col=c=>`--c:var(--${c})`;
+for(const c of new Set(Object.values(C))){const m=mk($('defs'),'marker',{id:'arrow-'+c,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:9,markerHeight:9,markerUnits:'userSpaceOnUse',orient:'auto-start-reverse',style:col(c)});mk(m,'path',{d:'M0,0L10,5L0,10z',class:'mk'})}
+
+const box=id=>{if(P[id])return P[id];const b=G[id][1].map(k=>P[k]),x=Math.min(...b.map(r=>r.x))-14,y=Math.min(...b.map(r=>r.y))-30;
+ return{x,y,w:Math.max(...b.map(r=>r.x+r.w))+14-x,h:Math.max(...b.map(r=>r.y+r.h))+14-y}};
+const name=id=>(N[id]||G[id])[0];
+const wrap=s=>{const o=[''];for(const w of s.split(' ')){const c=o[o.length-1];if(c&&(c+' '+w).length>16)o.push(w);else o[o.length-1]=c?c+' '+w:w}return o};
+
+for(const id in G){const g=mk($('groups'),'g',{class:'g','data-id':id,style:col(C[id])});mk(g,'rect',{rx:12});mk(g,'text',{},G[id][0])}
+E.forEach((e,i)=>{const c=C[e[0]==='workflow'?e[1]:e[0]],g=mk($('edges'),'g',{class:'e','data-i':i,style:col(c)});const p=mk(g,'path',{'marker-end':`url(#arrow-${c})`});if(e[3])p.setAttribute('marker-start',`url(#arrow-${c})`);
+ const l=mk($('labels'),'g',{class:'l','data-i':i}),L=wrap(e[2]);mk(l,'rect',{rx:3});L.forEach((t,j)=>mk(l,'text',{y:(j-(L.length-1)/2)*14+4},t))});
+for(const id in N){const g=mk($('nodes'),'g',{class:'n','data-id':id,style:col(C[id]),tabindex:0,role:'button','aria-label':N[id][0]});mk(g,'rect',{rx:9});mk(g,'title',{},N[id][0]+': '+N[id][1]);mk(g,'text',{},N[id][0])}
+const measure=()=>document.querySelectorAll('.l').forEach(l=>{const w=Math.max(...[...l.querySelectorAll('text')].map(t=>t.getComputedTextLength())),h=l.querySelectorAll('text').length*14,r=l.firstChild;
+ for(const [k,v] of Object.entries({x:-w/2-4,y:-h/2-2,width:w+8,height:h+4}))r.setAttribute(k,v)});
+
+// Pick sides from relative position, spread ports along each side, and run straight wherever the boxes face each other.
+function route(){
+ const ends=E.map(([a,b,,,hint,mid])=>{const A=box(a),B=box(b);let s;
+  if(hint)s=hint;
+  else{const gx=Math.max(B.x-A.x-A.w,A.x-B.x-B.w),gy=Math.max(B.y-A.y-A.h,A.y-B.y-B.h);
+   s=gx>=40||gx>=gy?(B.x+B.w/2>A.x+A.w/2?'RL':'LR'):(B.y+B.h/2>A.y+A.h/2?'BT':'TB')}
+  return{A,B,s,a,b,mid}});
+ const sides={};
+ ends.forEach((e,i)=>[[e.a,e.s[0],e.B,'p'],[e.b,e.s[1],e.A,'q']].forEach(([id,s,o,k])=>(sides[id+s]??=[]).push({i,k,id,s,c:'LR'.includes(s)?o.y+o.h/2:o.x+o.w/2})));
+ for(const key in sides){const L=sides[key].sort((m,n)=>m.c-n.c),r=box(L[0].id),v='LR'.includes(L[0].s);
+  L.forEach((m,j)=>{ends[m.i][m.k]=(v?r.y:r.x)+(v?r.h:r.w)*(j+1)/(L.length+1);ends[m.i][m.k+'n']=(j-(L.length-1)/2)})}
+ return ends.map(e=>{const {A,B,s}=e,h=s[0]=='R'||s[0]=='L',h2=s[1]=='R'||s[1]=='L';
+  const len=h?'h':'w',ax=h?'y':'x';
+  if(h===h2){const inside=(v,r)=>v>=r[ax]+10&&v<=r[ax]+r[len]-10;
+   const small=A[len]<=B[len];
+   if(small&&inside(e.p,B))e.q=e.p;else if(inside(e.q,A))e.p=e.q;else if(inside(e.p,B))e.q=e.p}
+  const at=(r,sd,v)=>sd=='R'?[r.x+r.w+1,v]:sd=='L'?[r.x-1,v]:sd=='B'?[v,r.y+r.h+1]:[v,r.y-1];
+  const a=at(A,s[0],e.p),b=at(B,s[1],e.q);
+  if(h!==h2)return[a,h?[b[0],a[1]]:[a[0],b[1]],b];
+  if(Math.abs(e.p-e.q)<1)return[a,b];
+  const k=h?0:1,m=e.mid??(a[k]+b[k])/2+(e.pn+e.qn)*14;
+  return h?[a,[m,a[1]],[m,b[1]],b]:[a,[a[0],m],[b[0],m],b]})}
+function path(p){let d=`M${p[0]}`;for(let i=1;i<p.length;i++){if(i==p.length-1){d+=`L${p[i]}`;break}
+  const [x,y]=p[i],u=p[i-1],v=p[i+1],l1=Math.hypot(x-u[0],y-u[1]),l2=Math.hypot(v[0]-x,v[1]-y),r=Math.min(10,l1/2,l2/2);
+  if(!r)continue;d+=`L${x+(u[0]-x)/l1*r},${y+(u[1]-y)/l1*r}Q${x},${y} ${x+(v[0]-x)/l2*r},${y+(v[1]-y)/l2*r}`}return d}
+function draw(){
+ for(const g of $('groups').children){const b=box(g.dataset.id),r=g.firstChild;for(const [k,v] of [['x',b.x],['y',b.y],['width',b.w],['height',b.h]])r.setAttribute(k,v);g.lastChild.setAttribute('x',b.x+12);g.lastChild.setAttribute('y',b.y+19)}
+ for(const g of $('nodes').children){const b=P[g.dataset.id],r=g.firstChild;g.setAttribute('transform',`translate(${b.x},${b.y})`);r.setAttribute('width',b.w);r.setAttribute('height',b.h);g.lastChild.setAttribute('x',b.w/2);g.lastChild.setAttribute('y',b.h/2+5)}
+ // Labels go mid-way along the longest run, sliding along it (or to the next run) when they would cover a label already placed.
+ const placed=[];
+ route().forEach((p,i)=>{$('edges').children[i].firstChild.setAttribute('d',path(p));const l=$('labels').children[i],r=l.firstChild,w=+r.getAttribute('width')||0,h=+r.getAttribute('height')||0,cand=[];
+  for(let j=1;j<p.length;j++){const u=p[j-1],v=p[j],len=Math.hypot(v[0]-u[0],v[1]-u[1]),room=(u[1]===v[1]?w:h)/2+6;
+   for(const t of [.5,.35,.65,.2,.8])if(t==.5||t*len>=room&&(1-t)*len>=room)cand.push({len,t,c:[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]})}
+  cand.sort((m,n)=>n.len-m.len||Math.abs(m.t-.5)-Math.abs(n.t-.5));
+  const hit=c=>placed.some(q=>Math.abs(q[0]-c[0])<(q[2]+w)/2+4&&Math.abs(q[1]-c[1])<(q[3]+h)/2+2);
+  const c=(cand.find(m=>!hit(m.c))||cand[0]).c;placed.push([c[0],c[1],w,h]);l.setAttribute('transform',`translate(${c})`)})}
+
+const T={x:0,y:0,k:1};
+const apply=()=>view.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);
+const bounds=()=>{const b=[...Object.keys(N),...Object.keys(G)].map(box),x=Math.min(...b.map(r=>r.x)),y=Math.min(...b.map(r=>r.y));return{x,y,w:Math.max(...b.map(r=>r.x+r.w))-x,h:Math.max(...b.map(r=>r.y+r.h))+40-y}};
+function fit(min=0){const r=map.getBoundingClientRect(),b=bounds(),k=Math.min((r.width-32)/b.w,(r.height-32)/b.h,1.2);T.k=Math.max(k,min);
+ T.x=b.w*T.k>r.width-30?16-b.x*T.k:(r.width-b.w*T.k)/2-b.x*T.k;T.y=b.h*T.k>r.height-30?16-b.y*T.k:(r.height-b.h*T.k)/2-b.y*T.k;apply()}
+function zoom(f,cx,cy){const r=map.getBoundingClientRect();cx??=r.width/2;cy??=r.height/2;const k=Math.min(2.5,Math.max(.15,T.k*f));T.x=cx-(cx-T.x)*k/T.k;T.y=cy-(cy-T.y)*k/T.k;T.k=k;apply()}
+
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const holds=(end,id)=>end===id||(G[end]&&G[end][1].includes(id));
+function clear(){sel=null;map.classList.remove('focus');map.querySelectorAll('.on,.sel').forEach(e=>e.classList.remove('on','sel'))}
+function show(id){clear();sel=id;map.classList.add('focus');const on=i=>map.querySelector(`.n[data-id="${i}"]`).classList.add('on');
+ E.forEach((e,i)=>{if(!holds(e[0],id)&&!holds(e[1],id))return;$('edges').children[i].classList.add('on');$('labels').children[i].classList.add('on');
+  [e[0],e[1]].forEach(x=>G[x]?!holds(x,id)&&G[x][1].forEach(on):on(x))});
+ on(id);map.querySelector(`.n[data-id="${id}"]`).classList.add('sel')}
+
+const pts=new Map();let act=null,sel=null;
+map.addEventListener('pointerdown',e=>{if(e.button)return;map.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pts.size>1){act=null;return}
+ const t=e.target.closest('.n');act={id:t&&t.dataset.id,x:e.clientX,y:e.clientY,go:false,tx:T.x,ty:T.y}});
+map.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;
+ if(pts.size===2){const o=[...pts].find(([k])=>k!==e.pointerId)[1],p=pts.get(e.pointerId),r=map.getBoundingClientRect(),n=[e.clientX,e.clientY];
+  const d=q=>Math.hypot(q[0]-o[0],q[1]-o[1])||1;zoom(d(n)/d(p),(n[0]+o[0])/2-r.left,(n[1]+o[1])/2-r.top);T.x+=(n[0]-p[0])/2;T.y+=(n[1]-p[1])/2;apply();pts.set(e.pointerId,n);return}
+ pts.set(e.pointerId,[e.clientX,e.clientY]);if(!act)return;const dx=e.clientX-act.x,dy=e.clientY-act.y;if(!act.go&&Math.hypot(dx,dy)<5)return;act.go=true;
+ map.classList.add('pan');T.x=act.tx+dx;T.y=act.ty+dy;apply()});
+const up=e=>{pts.delete(e.pointerId);map.classList.remove('pan');if(act&&e.type==='pointerup'&&!act.go){if(act.id&&act.id!==sel)show(act.id);else clear()}act=null};
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+map.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const r=map.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.01),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+$('nodes').addEventListener('keydown',e=>{const id=e.target.dataset.id;if(!id)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();show(id)}});
+$('in').onclick=()=>zoom(1.25);$('out').onclick=()=>zoom(.8);$('fit').onclick=()=>fit();
+clear();measure();draw();fit(.62);
+if(document.fonts)document.fonts.ready.then(()=>{measure();draw()});
+</script>
+</body></html>

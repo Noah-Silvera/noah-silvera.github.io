@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+import { readRegistry } from '../lib/registry.mjs';
+// Staging-only: the public build never contains this page (it is pruned, and not live in any registry).
+const pages = readRegistry();
+---
+<Base title="Status | Noah Silvera">
+  <h1>Page status</h1>
+  <p>Every page and where it is in the loop: mock, interviewed, approved, live. Only <code>live</code> pages ship in the public build.</p>
+  <table>
+    <thead><tr><th>Page</th><th>Route</th><th>State</th></tr></thead>
+    <tbody>
+      {pages.map((p) => (
+        <tr data-testid="page-row" data-route={p.route} data-state={p.state}>
+          <td>{p.title}</td><td><a href={p.route}>{p.route}</a></td><td>{p.state}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Base>

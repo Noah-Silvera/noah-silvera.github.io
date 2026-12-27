@@ -1,0 +1,21 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { siteMode } from '../../lib/registry.mjs';
+// Public build: only repos marked public, as a one-line link each. Staging also shows pending ones, marked.
+const staging = siteMode() === 'staging';
+const projects = (await getCollection('projects'))
+  .filter((p) => staging || (p.data.status === 'public' && p.data.repo))
+  .sort((a, b) => a.data.order - b.data.order);
+---
+<Base title="Projects | Noah Silvera">
+  <h1>Projects</h1>
+  <ul data-testid="project-list">
+    {projects.map((p) => (
+      <li>
+        {p.data.repo && p.data.status === 'public' ? <a href={p.data.repo}>{p.data.title}</a> : p.data.title}: {p.data.summary}
+        {staging && p.data.status !== 'public' && <span class="status"> ({p.data.status})</span>}
+      </li>
+    ))}
+  </ul>
+</Base>

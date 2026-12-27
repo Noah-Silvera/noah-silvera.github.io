@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="About | Noah Silvera">
+  <h1>About</h1>
+  <p class="slot" data-testid="about-slot">[Slot: a short paragraph the owner writes.]</p>
+  <h2>Contact</h2>
+  <ul data-testid="contact">
+    <li data-testid="contact-email">Email: <span class="slot">[Slot: the owner's email address, shown as plain text]</span></li>
+    <li><a href="https://github.com/Noah-Silvera">GitHub</a></li>
+    <li data-testid="contact-linkedin">LinkedIn: <span class="slot">[Slot: the owner's LinkedIn URL]</span></li>
+  </ul>
+  <h2>CV</h2>
+  <p data-testid="cv" class="slot">[Slot: a download link for the CV PDF, once the owner supplies the file.]</p>
+</Base>

@@ -1,0 +1,45 @@
+---
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title}</title>
+    <style is:global>
+      :root { --bg: #fff; --fg: #1a1a1a; --muted: #5c5c5c; --line: #ddd; --accent: #2457c5; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #121212; --fg: #eee; --muted: #a0a0a0; --line: #333; --accent: #8ab4ff; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, sans-serif; }
+      header, main, footer { max-width: 42rem; margin: 0 auto; padding: 1rem; }
+      main { font-size: 1.05rem; line-height: 1.65; }
+      nav { display: flex; gap: 1rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
+      nav a { color: var(--accent); text-decoration: none; }
+      nav a.brand { font-weight: 700; margin-right: auto; color: var(--fg); }
+      a { color: var(--accent); }
+      h1 { line-height: 1.2; }
+      .posts { list-style: none; padding: 0; }
+      .posts li { margin-bottom: 1.5rem; }
+      .posts a { font-size: 1.2rem; font-weight: 600; }
+      .posts time, .status { color: var(--muted); font-size: .85rem; margin-left: .5rem; }
+      .posts p { margin: .25rem 0 0; }
+      .slot { border-left: 3px solid var(--line); padding-left: .75rem; color: var(--muted); }
+      img, svg { max-width: 100%; height: auto; }
+      footer { color: var(--muted); font-size: .85rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="/">Noah Silvera</a>
+        <a href="/about/">About</a>
+        <a href="/projects/">Projects</a>
+      </nav>
+    </header>
+    <main><slot /></main>
+    <footer>Content is all rights reserved; site code is MIT.</footer>
+  </body>
+</html>
