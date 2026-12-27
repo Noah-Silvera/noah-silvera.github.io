@@ -52,3 +52,16 @@ test('staging build emits every page and a /status page listing each with its st
 test('an unknown state value fails the build (frontmatter schema)', () => {
   expect(() => build('staging', join(fixtures, 'bad-state'))).toThrow();
 });
+
+test('the domain root redirects to the resume while the home page is not live', () => {
+  const index = join(build('public', join(fixtures, 'resume-live')), 'index.html');
+  expect(existsSync(index)).toBe(true);
+  const html = readFileSync(index, 'utf8');
+  expect(html).toContain('<meta http-equiv="refresh" content="0; url=/resume/">');
+  expect(html).toContain('<link rel="canonical" href="https://noahsilvera.com/resume/">');
+});
+
+test('a live home page is served as itself, not as a redirect', () => {
+  const index = join(build('public', join(fixtures, 'one-live')), 'index.html');
+  expect(readFileSync(index, 'utf8')).not.toContain('http-equiv="refresh"');
+});
