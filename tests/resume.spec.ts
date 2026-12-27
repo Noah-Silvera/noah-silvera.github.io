@@ -68,3 +68,9 @@ test('staging /status/ lists the resume route', async ({ page }) => {
   await page.goto('/status/');
   await expect(page.locator('body')).toContainText('/resume/');
 });
+
+test('PDF links to the site itself are absolute, not file paths', async ({ request }) => {
+  const pdf = (await (await request.get('/resume.pdf')).body()).toString('latin1');
+  expect(pdf).toContain('https://noah-silvera.github.io/server-map/');
+  expect(pdf).not.toContain('file:///');
+});
