@@ -45,7 +45,7 @@ test('one PDF download link and /resume.pdf is a real PDF', async ({ page, reque
   await page.goto('/resume/');
   const link = page.locator('a[data-testid="resume-pdf"][href="/resume.pdf"][download]');
   await expect(link).toHaveCount(1);
-  await expect(link).toHaveText(/download.*pdf/i);
+  await expect(link).toHaveText('Download');
   // The saved file is named after her, whatever the served path is called.
   await expect(link).toHaveAttribute('download', 'NoahSilveraResume.pdf');
   const res = await request.get('/resume.pdf');
@@ -54,6 +54,19 @@ test('one PDF download link and /resume.pdf is a real PDF', async ({ page, reque
   const buf = await res.body();
   expect(buf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
   expect(buf.length).toBeGreaterThan(10000);
+});
+
+test('mobile: the download button stays in the top right corner', async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/resume/');
+    const button = (await page.getByTestId('resume-pdf').boundingBox())!;
+    const name = (await page.locator('.top h1').boundingBox())!;
+    // Flush with the banner's 16px gutter, and level with the name rather than wrapped under it.
+    expect(width - (button.x + button.width), `right gap at ${width}`).toBeLessThanOrEqual(17);
+    expect(button.y, `top at ${width}`).toBeLessThan(name.y + name.height / 2);
+    expect(button.x, `clear of the name at ${width}`).toBeGreaterThanOrEqual(name.x + name.width);
+  }
 });
 
 test('external links carry rel noopener', async ({ page }) => {

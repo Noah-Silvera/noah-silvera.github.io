@@ -121,7 +121,7 @@ rest = rest.replace(/<h2>([^<]+)<\/h2>/g, (_m, text: string) => {
       @media (max-width: 700px) {
         .bar { padding-top: 12px; flex-wrap: wrap; align-items: center; row-gap: 2px; }
         .id { display: contents; }
-        .top h1 { font-size: 22px; order: 1; margin: 0; }
+        .top h1 { font-size: 22px; order: 1; margin: 0; flex: 1; min-width: 0; }
         .actions { order: 2; }
         .contact { font-size: 14px; order: 3; flex-basis: 100%; }
         .top.compact .contact { display: none; }
@@ -162,7 +162,7 @@ rest = rest.replace(/<h2>([^<]+)<\/h2>/g, (_m, text: string) => {
           <Fragment set:html={h1} />
           <Fragment set:html={contact} />
         </div>
-        <p class="actions"><a class="btn" data-testid="resume-pdf" href="/resume.pdf" download="NoahSilveraResume.pdf"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download PDF</a></p>
+        <p class="actions"><a class="btn" data-testid="resume-pdf" href="/resume.pdf" download="NoahSilveraResume.pdf"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>Download</a></p>
       </div>
       <nav class="jump" aria-label="Jump to a section">
         {sections.map((s) => <a href={`#${s.id}`} data-label={s.label}>{s.label}</a>)}
